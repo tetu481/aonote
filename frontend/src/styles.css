@@ -419,7 +419,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 0; color: #708299; back
 .home-section { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .home-section-pinned { grid-column: 1 / -1; }
 .home-section h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 15px; }
-.home-notes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.home-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .home-section-pinned .home-notes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .home-note { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 53px; padding: 9px 8px; border: 0; border-radius: 7px; background: transparent; text-align: left; cursor: pointer; }
 .home-note:hover:not(:disabled) { background: var(--selection); }
@@ -430,10 +430,22 @@ kbd { font-family: var(--mono); font-size: 11px; border: 0; color: #708299; back
 .home-note-label strong { font-size: 13px; font-weight: 650; }
 .home-note-label small, .home-note time { color: var(--muted); font-size: 11px; }
 .home-note-label small { margin-top: 3px; }
-.home-note time { flex: none; max-width: 34%; text-align: right; }
+.home-note time { flex: none; max-width: 34%; overflow-wrap: anywhere; text-align: right; }
 .home-empty { margin: 0; padding: 12px 8px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 @media (max-width: 1050px) {
   .home-sections { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .home-section-opened .home-note,
+  .home-section-updated .home-note {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 9px;
+    row-gap: 4px;
+  }
+  .home-section-opened .home-note > svg,
+  .home-section-updated .home-note > svg { grid-row: 1 / 3; }
+  .home-note time { grid-column: 2; max-width: 100%; text-align: left; }
 }
 .settings-document-bar { justify-content: space-between; }
 .settings-breadcrumb { min-width: 0; display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }

@@ -258,10 +258,11 @@ test("ホームでピン留めと閲覧・更新履歴を表示し、開いた�
   await expect(toolbar.getByRole("button", { name: "ピン留めを解除", exact: true })).toHaveAttribute("aria-pressed", "true");
 
   // Updates from outside this browser belong to the update list only.
-  const updated = await request.patch(`/api/notes/${b.id}`, { data: { content: "# Updated from another client", version: b.version } });
+  const longTitle = "とても長いノート名".repeat(10);
+  const updated = await request.patch(`/api/notes/${b.id}`, { data: { content: `# ${longTitle}\n\nUpdated from another client`, version: b.version } });
   expect(updated.ok()).toBeTruthy();
   await page.locator('.view-switch button[title="編集"]').click();
-  const draft = "# Saved when opening Home\n\nNote body";
+  const draft = `# ${longTitle}\n\nSaved when opening Home`;
   await page.getByLabel("Markdown本文").fill(draft);
   const homeButton = page.getByRole("button", { name: "ホーム", exact: true });
   await homeButton.getByText("aonote", { exact: true }).click();
@@ -276,6 +277,31 @@ test("ホームでピン留めと閲覧・更新履歴を表示し、開いた�
   await expect(opened).not.toContainText(b.filename);
   await expect(updates).toContainText(b.filename);
   await screenshot(page, "home-desktop");
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const section of [opened, updates]) {
+      const row = section.getByRole("button").filter({ hasText: longTitle }).first();
+      await expect(row).toBeVisible();
+      const layout = await row.evaluate((button) => {
+        const card = button.closest("section")!.getBoundingClientRect();
+        const bounds = button.getBoundingClientRect();
+        const label = button.querySelector(".home-note-label")!.getBoundingClientRect();
+        const time = button.querySelector("time")!;
+        const date = time.getBoundingClientRect();
+        return {
+          rowInsideCard: bounds.left >= card.left && bounds.right <= card.right,
+          dateInsideRow: date.left >= bounds.left && date.right <= bounds.right && time.scrollWidth <= time.clientWidth,
+          dateBelowLabel: date.top >= label.bottom,
+        };
+      });
+      expect(layout, `${width}px / ${await section.locator("h2").textContent()}`).toEqual({
+        rowInsideCard: true,
+        dateInsideRow: true,
+        dateBelowLabel: true,
+      });
+    }
+  }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
