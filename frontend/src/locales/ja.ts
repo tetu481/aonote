@@ -55,6 +55,8 @@ export const ja = {
     toolbar: {
       copiedPath: "パスをコピーしました",
       copyPath: "パスをコピー",
+      pinNote: "ノートをピン留め",
+      unpinNote: "ピン留めを解除",
       copied: "コピーしました",
       reload: "ツリーとノートを再読み込み",
       organize: "ノートの名前と保存先を変更",
@@ -73,10 +75,16 @@ export const ja = {
     mcpStopped: "MCP 停止中",
     encoding: "UTF-8",
     cursor: (line: number, column: number) => `行 ${line}, 列 ${column}`,
-    emptyDocument: {
-      title: "ノートを選択してください",
-      description: "左のワークスペースからMarkdownファイルを開きます。",
-    },
+  },
+  home: {
+    title: "ホーム",
+    refresh: "ホームを再読み込み",
+    pinned: "ピン留め",
+    pinnedEmpty: "ノート上部のピンから、よく使うノートをここに追加できます。",
+    opened: "最近開いたノート",
+    openedEmpty: "開いたノートがここに表示されます。",
+    updated: "最近更新したノート",
+    updatedEmpty: "ノートを作成・更新するとここに表示されます。",
   },
   editor: {
     regionLabel: "Markdownエディタ",

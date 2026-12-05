@@ -4,18 +4,19 @@ import { Brand } from "./Brand";
 
 type Props = {
   onMenu: () => void;
+  onHome: () => void;
   onSearch: () => void;
   onCreate: () => void;
   onCreateFolder: () => void;
   sidebarOpen: boolean;
 };
 
-export function TopBar({ onMenu, onSearch, onCreate, onCreateFolder, sidebarOpen }: Props) {
+export function TopBar({ onMenu, onHome, onSearch, onCreate, onCreateFolder, sidebarOpen }: Props) {
   const uiText = useUiText();
   return (
     <header className="topbar">
       <button className="icon-button menu-button" onClick={onMenu} aria-label={sidebarOpen ? uiText.topBar.hideWorkspace : uiText.topBar.showWorkspace} aria-pressed={sidebarOpen}><Menu size={20} /></button>
-      <Brand />
+      <Brand onHome={onHome} homeLabel={uiText.home.title} />
       <button className="command-search" onClick={onSearch} aria-label={uiText.topBar.searchLabel}>
         <Search size={17} />
         <span>{uiText.topBar.searchPlaceholder}</span>

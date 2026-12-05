@@ -57,6 +57,8 @@ export const en = {
     toolbar: {
       copiedPath: "Path copied",
       copyPath: "Copy path",
+      pinNote: "Pin note",
+      unpinNote: "Unpin note",
       copied: "Copied",
       reload: "Reload tree and note",
       organize: "Rename or move note",
@@ -75,10 +77,16 @@ export const en = {
     mcpStopped: "MCP unavailable",
     encoding: "UTF-8",
     cursor: (line: number, column: number) => `Ln ${line}, Col ${column}`,
-    emptyDocument: {
-      title: "Select a note",
-      description: "Open a Markdown file from the workspace on the left.",
-    },
+  },
+  home: {
+    title: "Home",
+    refresh: "Refresh home",
+    pinned: "Pinned notes",
+    pinnedEmpty: "Use the pin at the top of a note to add it here.",
+    opened: "Recently opened",
+    openedEmpty: "Notes you open will appear here.",
+    updated: "Recently updated",
+    updatedEmpty: "Notes you create or update will appear here.",
   },
   editor: {
     regionLabel: "Markdown editor",

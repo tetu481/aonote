@@ -41,11 +41,16 @@ async function seed(request: APIRequestContext) {
   return { folder, notes };
 }
 
-async function ready(page: Page) {
+async function ready(page: Page, home = false) {
   await expect(page).toHaveURL("http://127.0.0.1:8765/");
   await expect(page).toHaveTitle("aonote");
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-  await expect(page.locator(".breadcrumb strong")).toBeVisible();
+  if (home) {
+    await expect(page.getByRole("heading", { name: "ホーム", exact: true })).toBeVisible();
+    await expect(page.locator(".breadcrumb strong")).toHaveCount(0);
+  } else {
+    await expect(page.locator(".breadcrumb strong")).toBeVisible();
+  }
 }
 
 async function openNote(page: Page, folderName: string, note: TestNote) {
@@ -103,10 +108,14 @@ for (const hours of [1, 2]) {
       noteId, view: "split", updatedAt: Date.now() - 90 * 60_000,
     })), { key: storageKey, noteId: a.id });
     await page.reload();
-    await ready(page);
-    await expect(page.locator(".breadcrumb strong")).toHaveText(hours === 1 ? "01-ようこそ.md" : a.filename);
-    await expect(page.locator(".document-workarea")).toHaveClass(new RegExp(`view-${hours === 1 ? "preview" : "split"}`));
-    expect((await stored(page)).noteId === a.id).toBe(hours === 2);
+    await ready(page, hours === 1);
+    if (hours === 1) {
+      expect(await stored(page)).toBeNull();
+    } else {
+      await expect(page.locator(".breadcrumb strong")).toHaveText(a.filename);
+      await expect(page.locator(".document-workarea")).toHaveClass(/view-split/);
+      expect((await stored(page)).noteId).toBe(a.id);
+    }
   });
 }
 
@@ -130,20 +139,28 @@ for (const value of ["not-json", "null", '"string"', '{"noteId":"unknown","view"
   });
 }
 
-test("削除済みノートの記録はようこそノートに戻す", async ({ page, request }) => {
+test("アップデート前に利用していたブラウザではホームから開く", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("aonote:outline-visible:v1", "true"));
+  await page.goto("/");
+  await ready(page, true);
+  expect(await stored(page)).toBeNull();
+});
+
+test("削除済みノートの記録はホームに戻し、一覧に表示しない", async ({ page, request }) => {
   const { folder, notes: [a] } = await seed(request);
   await page.goto("/");
   await ready(page);
   await openNote(page, folder.name, a);
+  await page.getByRole("button", { name: "ノートをピン留め", exact: true }).click();
   const response = await request.delete(`/api/notes/${a.id}`);
   expect(response.ok()).toBeTruthy();
   await page.reload();
-  await ready(page);
-  await expect(page.locator(".breadcrumb strong")).toHaveText("01-ようこそ.md");
-  expect((await stored(page)).noteId).not.toBe(a.id);
+  await ready(page, true);
+  await expect(page.locator(".home-page")).not.toContainText(a.filename);
+  expect(await stored(page)).toBeNull();
 });
 
-test("ツリー取得直後に対象ノートが404になってもようこそへ戻せる", async ({ page, request }) => {
+test("ツリー取得直後に対象ノートが404になってもホームへ戻せる", async ({ page, request }) => {
   const { folder, notes: [a] } = await seed(request);
   await page.goto("/");
   await ready(page);
@@ -151,8 +168,7 @@ test("ツリー取得直後に対象ノートが404になってもようこそ�
   allowedStatuses.get(page)!.add(404);
   await page.route(`**/api/notes/${a.id}`, (route) => route.fulfill({ status: 404, json: { detail: "Note not found" } }));
   await page.reload();
-  await ready(page);
-  await expect(page.locator(".breadcrumb strong")).toHaveText("01-ようこそ.md");
+  await ready(page, true);
   await expect(page.locator(".startup-error, .document-error")).toHaveCount(0);
 });
 
@@ -187,8 +203,7 @@ test("ストレージを利用できなくてもノートを開いて操作で�
   await ready(page);
   await openNote(page, folder.name, a);
   await page.reload();
-  await ready(page);
-  await expect(page.locator(".breadcrumb strong")).toHaveText("01-ようこそ.md");
+  await ready(page, true);
 });
 
 test("タブごとにノートを記憶し、スマホ幅でも再読み込みで復元する", async ({ page, context, request }) => {
@@ -200,8 +215,7 @@ test("タブごとにノートを記憶し、スマホ幅でも再読み込み�
   monitor(second);
   try {
     await second.goto("/");
-    await ready(second);
-    await expect(second.locator(".breadcrumb strong")).toHaveText("01-ようこそ.md");
+    await ready(second, true);
     await openNote(second, folder.name, b);
     await second.reload();
     await ready(second);
@@ -231,4 +245,56 @@ test("改名・移動後もIDで復元し現在の格納フォルダを展開す
   await expect(page.locator(".breadcrumb strong")).toHaveText("renamed.md");
   await expect(page.getByRole("button", { name: destination.name, exact: true })).toHaveAttribute("aria-expanded", "true");
   expect((await stored(page)).noteId).toBe(a.id);
+});
+
+test("ホームでピン留めと閲覧・更新履歴を表示し、開いたノートから解除できる", async ({ page, request }) => {
+  const { folder, notes: [a, b] } = await seed(request);
+  await page.goto("/");
+  await ready(page);
+  await openNote(page, folder.name, a);
+  const toolbar = page.locator(".breadcrumb-group");
+  await expect(toolbar.locator(".copy-path-button + .pin-note-button")).toBeVisible();
+  await toolbar.getByRole("button", { name: "ノートをピン留め", exact: true }).click();
+  await expect(toolbar.getByRole("button", { name: "ピン留めを解除", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  // Updates from outside this browser belong to the update list only.
+  const updated = await request.patch(`/api/notes/${b.id}`, { data: { content: "# Updated from another client", version: b.version } });
+  expect(updated.ok()).toBeTruthy();
+  await page.locator('.view-switch button[title="編集"]').click();
+  const draft = "# Saved when opening Home\n\nNote body";
+  await page.getByLabel("Markdown本文").fill(draft);
+  const homeButton = page.getByRole("button", { name: "ホーム", exact: true });
+  await homeButton.getByText("aonote", { exact: true }).click();
+  await ready(page, true);
+  const saved = await request.get(`/api/notes/${a.id}`);
+  expect((await saved.json()).content).toBe(draft);
+  const pinned = page.getByRole("region", { name: "ピン留め", exact: true });
+  const opened = page.getByRole("region", { name: "最近開いたノート", exact: true });
+  const updates = page.getByRole("region", { name: "最近更新したノート", exact: true });
+  await expect(pinned).toContainText(`${folder.name}/${a.filename}`);
+  await expect(opened.getByRole("button").first()).toContainText(a.filename);
+  await expect(opened).not.toContainText(b.filename);
+  await expect(updates).toContainText(b.filename);
+  await screenshot(page, "home-desktop");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await ready(page, true);
+  await expect(pinned).toContainText(a.filename);
+  expect(await page.locator(".home-scroll").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await screenshot(page, "home-mobile");
+  await pinned.getByRole("button").click();
+  await expect(page.locator(".breadcrumb strong")).toHaveText(a.filename);
+  await toolbar.getByRole("button", { name: "ピン留めを解除", exact: true }).click();
+  await expect(toolbar.getByRole("button", { name: "ノートをピン留め", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(homeButton.getByText("aonote", { exact: true })).toBeVisible();
+  const [brand, search] = await Promise.all([
+    homeButton.boundingBox(),
+    page.getByRole("button", { name: "ノートを検索", exact: true }).boundingBox(),
+  ]);
+  expect(brand!.x + brand!.width).toBeLessThanOrEqual(search!.x);
+  await homeButton.locator(".brand-mark").click();
+  await ready(page, true);
+  await expect(pinned.getByRole("button")).toHaveCount(0);
 });

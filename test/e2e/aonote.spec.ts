@@ -50,7 +50,7 @@ test("ワークスペース機能をデスクトップで操作できる", async
     }
   });
   expect(appleTouchIcon).toEqual({ ok: true, contentType: "image/png", width: 180, height: 180 });
-  await expect(page.getByLabel("aonote")).toContainText("aonote");
+  await expect(page.getByRole("button", { name: "ホーム", exact: true })).toContainText("aonote");
   await expect(page.getByLabel("ユーザー")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "ようこそ", exact: true })).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("button", { name: "01-ようこそ.md", exact: true })).toBeVisible();
@@ -283,10 +283,14 @@ test("設定画面で日本語と英語を切り替えて保存できる", async
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.screenshot({ path: `${screenshotDir}/aonote-settings-english-desktop.png`, fullPage: false });
 
-  // First-visit welcome selection is language-specific when no tab session exists.
+  // Returning visits without a tab session open the localized home page.
   await page.evaluate(() => sessionStorage.removeItem("aonote:workspace-session:v1"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+  const welcomeFolder = page.getByRole("button", { name: "Welcome", exact: true });
+  if (await welcomeFolder.getAttribute("aria-expanded") !== "true") await welcomeFolder.click();
+  await page.getByRole("button", { name: "01-Welcome.md", exact: true }).click();
   await expect(page.getByLabel("Markdown preview")).toBeVisible();
   await expect(page.locator(".breadcrumb")).toContainText("01-Welcome.md");
   await expect(page.getByRole("button", { name: "Welcome", exact: true })).toHaveAttribute("aria-expanded", "true");
@@ -310,7 +314,7 @@ test("設定画面で日本語と英語を切り替えて保存できる", async
   await expect.poll(() => page.evaluate(() => localStorage.getItem("aonote:locale:v1"))).toBe("ja");
   await page.evaluate(() => sessionStorage.removeItem("aonote:workspace-session:v1"));
   await page.reload();
-  await expect(page.locator(".breadcrumb")).toContainText("01-ようこそ.md");
+  await expect(page.getByRole("heading", { name: "ホーム", exact: true })).toBeVisible();
   expect(browserIssues).toEqual([]);
 });
 

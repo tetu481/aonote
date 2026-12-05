@@ -1,7 +1,8 @@
-import { Check, Columns2, Copy, Eye, FilePenLine, ListTree, PanelLeftClose, PencilLine, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Columns2, Copy, Eye, FilePenLine, ListTree, PencilLine, Pin, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./api";
 import { EditorPane } from "./components/EditorPane";
+import { HomeView } from "./components/HomeView";
 import { LoginView } from "./components/LoginView";
 import { NameTooltip } from "./components/NameTooltip";
 import { NewNoteDialog } from "./components/NewNoteDialog";
@@ -18,11 +19,12 @@ import { TrashDocument } from "./components/TrashDocument";
 import { useLocale } from "./LocaleContext";
 import { useAutosave } from "./hooks/useAutosave";
 import { flattenNotes, folderContainsFolder } from "./folderUtils";
+import { EMPTY_HOME_PREFERENCES, HOME_PREFERENCES_KEY, persistHomePreferences, readHomePreferences, recordOpenedNote, type HomePreferences } from "./homePreferences";
 import { applyTheme, persistTheme, readStoredTheme, type Theme } from "./theme";
 import { persistPreviewCheckboxMode, readStoredPreviewCheckboxMode, toggleTaskCheckbox, type PreviewCheckboxMode } from "./previewCheckboxes";
 import type { AppStatus, FolderNode, Note, NoteSummary, SettingsSection, TrashedNote, TrashedNoteSummary } from "./types";
 import { WELCOME_DEFAULTS } from "./workspaceDefaults";
-import { clearWorkspaceSession, persistWorkspaceSession, readWorkspaceSession, type ViewMode } from "./workspaceSession";
+import { clearWorkspaceSession, isWorkspaceSessionCurrent, persistWorkspaceSession, readWorkspaceSession, type ViewMode } from "./workspaceSession";
 import "./styles.css";
 
 const OUTLINE_STORAGE_KEY = "aonote:outline-visible:v1";
@@ -32,12 +34,27 @@ function initialOutlineVisible() {
   catch { return true; }
 }
 
+function initialHomePreferences(): HomePreferences {
+  const preferences = readHomePreferences();
+  if (preferences) return preferences;
+  try {
+    // Older versions already saved this preference after opening the app.
+    return {
+      ...EMPTY_HOME_PREFERENCES,
+      visited: window.localStorage.getItem(OUTLINE_STORAGE_KEY) !== null,
+    };
+  } catch {
+    return EMPTY_HOME_PREFERENCES;
+  }
+}
+
 export default function App() {
   const { locale, text: uiText } = useLocale();
   const initialLocale = useRef(locale).current;
   const welcomeDefaults = WELCOME_DEFAULTS[initialLocale];
   const [tree, setTree] = useState<FolderNode[]>([]);
   const [recent, setRecent] = useState<NoteSummary[]>([]);
+  const [homePreferences, setHomePreferences] = useState(initialHomePreferences);
   const [trash, setTrash] = useState<TrashedNoteSummary[]>([]);
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [note, setNote] = useState<Note | null>(null);
@@ -79,6 +96,7 @@ export default function App() {
   const saveErrorTextRef = useRef(uiText.app.errors);
   const copyResetTimer = useRef<number | null>(null);
   const sidebarModeRef = useRef<SidebarMode>("files");
+  const homePreferencesRef = useRef(homePreferences);
   const navigationRevisionRef = useRef(0);
   const navigationRefreshRevision = useRef(0);
   const trashRefreshRevision = useRef(0);
@@ -87,6 +105,29 @@ export default function App() {
     sidebarModeRef.current = mode;
     navigationRevisionRef.current += 1;
     setSidebarMode(mode);
+  }, []);
+
+  const updateHomePreferences = useCallback((update: (current: HomePreferences) => HomePreferences) => {
+    // Merge with the latest snapshot so sequential actions in different tabs are kept.
+    const next = update(readHomePreferences() ?? homePreferencesRef.current);
+    homePreferencesRef.current = next;
+    persistHomePreferences(next);
+    setHomePreferences(next);
+  }, []);
+
+  const recordOpened = useCallback((id: string) => {
+    updateHomePreferences((current) => recordOpenedNote(current, id));
+  }, [updateHomePreferences]);
+
+  useEffect(() => {
+    function syncHomePreferences(event: StorageEvent) {
+      if (event.key !== HOME_PREFERENCES_KEY && event.key !== null) return;
+      const next = readHomePreferences() ?? EMPTY_HOME_PREFERENCES;
+      homePreferencesRef.current = next;
+      setHomePreferences(next);
+    }
+    window.addEventListener("storage", syncHomePreferences);
+    return () => window.removeEventListener("storage", syncHomePreferences);
   }, []);
 
   const refreshNavigation = useCallback(async () => {
@@ -185,6 +226,7 @@ export default function App() {
       const selected = await api.note(id);
       if (navigationRevision !== navigationRevisionRef.current) return;
       showNote(selected);
+      recordOpened(selected.id);
       setTrashedNote(null);
       setRestoreError("");
       setSelectedFolderId(selected.folder_id ?? "unfiled");
@@ -194,7 +236,7 @@ export default function App() {
       // must also surface a failed initial note read in the retryable screen.
       if (propagateError) throw error;
     });
-  }, [updateSidebarMode, withSavedNote, showNote]);
+  }, [updateSidebarMode, withSavedNote, showNote, recordOpened]);
 
   const loadApp = useCallback(async () => {
     setLoading(true);
@@ -202,10 +244,10 @@ export default function App() {
     try {
       const [nextStatus, nextTree, nextRecent, nextTrash] = await Promise.all([api.status(), api.tree(), api.recent(), api.trash()]);
       setStatus(nextStatus); setTree(nextTree); setRecent(nextRecent); setTrash(nextTrash); setAuthRequired(false);
-      const notes = flattenNotes(nextTree);
-      const welcomeFolder = nextTree.find((folder) => folder.name === welcomeDefaults.folderName);
-      const session = readWorkspaceSession(nextStatus.workspace_session_hours);
-      if (session && notes.some((item) => item.id === session.noteId)) {
+      const session = readWorkspaceSession();
+      const visited = (readHomePreferences() ?? homePreferencesRef.current).visited;
+      if (session && isWorkspaceSessionCurrent(session, nextStatus.workspace_session_hours)
+        && flattenNotes(nextTree).some((item) => item.id === session.noteId)) {
         try {
           await selectById(session.noteId, true);
           setView(session.view);
@@ -217,14 +259,23 @@ export default function App() {
         }
       }
       clearWorkspaceSession();
-      const available = notes.filter((item) => item.id !== session?.noteId);
-      const preferred = available.find((item) => item.folder_id === welcomeFolder?.id && item.filename === welcomeDefaults.noteFilename) ?? available[0];
       setView("preview");
-      if (preferred) await selectById(preferred.id, true);
-      else {
-        showNote(null);
-        setSelectedFolderId(welcomeFolder?.id ?? nextTree.find((folder) => folder.id !== "unfiled")?.id ?? "unfiled");
+      if (!visited && !session) {
+        const welcomeFolder = nextTree.find((folder) => folder.name === welcomeDefaults.folderName);
+        const welcome = welcomeFolder?.notes.find((item) => item.filename === welcomeDefaults.noteFilename);
+        if (welcome) {
+          try {
+            await selectById(welcome.id, true);
+            return;
+          } catch (error) {
+            if (!(error instanceof ApiError) || error.status !== 404) throw error;
+          }
+        }
       }
+      showNote(null);
+      setDocumentError("");
+      setSelectedFolderId(null);
+      updateHomePreferences((current) => ({ ...current, visited: true }));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) setAuthRequired(true);
       else {
@@ -232,7 +283,7 @@ export default function App() {
         setStartupError({ status: error instanceof ApiError ? error.status : null });
       }
     } finally { setLoading(false); }
-  }, [selectById, showNote, welcomeDefaults.folderName, welcomeDefaults.noteFilename]);
+  }, [selectById, showNote, updateHomePreferences, welcomeDefaults.folderName, welcomeDefaults.noteFilename]);
 
   useEffect(() => { void loadApp(); }, [loadApp]);
   const activeNoteId = note?.id;
@@ -247,9 +298,10 @@ export default function App() {
   }, [theme]);
   useEffect(() => { persistPreviewCheckboxMode(previewCheckboxMode); }, [previewCheckboxMode]);
   useEffect(() => {
+    if (loading || authRequired || startupError) return;
     try { window.localStorage.setItem(OUTLINE_STORAGE_KEY, String(outlineVisible)); }
     catch { /* Continue rendering when localStorage is unavailable. */ }
-  }, [outlineVisible]);
+  }, [outlineVisible, loading, authRequired, startupError]);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1180px)");
     const onChange = (event: MediaQueryListEvent) => setCompactOutline(event.matches);
@@ -289,6 +341,22 @@ export default function App() {
   </main>;
 
   const selectSummary = (summary: NoteSummary) => { void selectById(summary.id); };
+  const openHome = () => {
+    const navigationRevision = ++navigationRevisionRef.current;
+    void withSavedNote(async () => {
+      if (navigationRevision !== navigationRevisionRef.current) return;
+      showNote(null);
+      setTrashedNote(null);
+      setRestoreError("");
+      setSelectedFolderId(null);
+      setView("preview");
+      setOutlineOpen(false);
+      setMobileSidebar(false);
+      updateSidebarMode("files");
+      clearWorkspaceSession();
+      await refreshNavigation().catch(() => {});
+    }).catch(() => {});
+  };
   const selectTrashedSummary = async (summary: TrashedNoteSummary) => {
     updateSidebarMode("trash");
     const navigationRevision = ++navigationRevisionRef.current;
@@ -334,6 +402,7 @@ export default function App() {
       const title = filename.replace(/\.md$/i, "");
       const created = await api.createNote({ filename, folder_id: folderId, content: `# ${title}\n\n` });
       setTrashedNote(null); showNote(created);
+      recordOpened(created.id);
       setSelectedFolderId(created.folder_id ?? "unfiled");
       updateSidebarMode("files"); setDesktopSidebar(true);
       await refreshNavigation().catch(() => {});
@@ -406,6 +475,7 @@ export default function App() {
   const deleteCurrent = async () => {
     if (!note || !window.confirm(uiText.app.deleteNoteConfirmation(note.title))) return;
     const noteId = note.id;
+    const navigationRevision = navigationRevisionRef.current;
     await withSavedNote(async (saved) => {
       if (!saved || saved.id !== noteId) return;
       await api.deleteNote(noteId);
@@ -415,7 +485,7 @@ export default function App() {
         refreshTrash().catch(() => {}),
       ]);
       const next = nextTree ? flattenNotes(nextTree)[0] : null;
-      if (next && sidebarModeRef.current === "files") void selectById(next.id);
+      if (next && navigationRevision === navigationRevisionRef.current && sidebarModeRef.current === "files") void selectById(next.id);
     }).catch(() => {});
   };
   const restoreCurrent = async () => {
@@ -425,6 +495,7 @@ export default function App() {
       await withSavedNote(async () => {
         const restored = await api.restoreNote(trashedNote.id);
         setTrashedNote(null); showNote(restored);
+        recordOpened(restored.id);
         setSelectedFolderId(restored.folder_id ?? "unfiled");
         updateSidebarMode("files"); setDesktopSidebar(true); setRevealTree((value) => value + 1);
         await Promise.all([
@@ -472,11 +543,21 @@ export default function App() {
     copyResetTimer.current = window.setTimeout(() => setPathCopied(false), 1800);
   };
   const outlineExpanded = compactOutline ? outlineOpen : outlineVisible;
+  const notePinned = note !== null && homePreferences.pinned.includes(note.id);
+  const pinLabel = notePinned ? uiText.app.toolbar.unpinNote : uiText.app.toolbar.pinNote;
+  const togglePinned = () => {
+    if (!note) return;
+    const id = note.id;
+    updateHomePreferences((current) => ({
+      ...current,
+      pinned: current.pinned.includes(id) ? current.pinned.filter((item) => item !== id) : [id, ...current.pinned],
+    }));
+  };
 
   return (
     <div className="app-shell">
       <NameTooltip />
-      <TopBar onMenu={toggleWorkspace} onSearch={() => setSearchOpen(true)} onCreate={() => setNewOpen(true)} onCreateFolder={() => setNewFolderOpen(true)} sidebarOpen={window.matchMedia("(max-width: 900px)").matches ? mobileSidebar : desktopSidebar} />
+      <TopBar onMenu={toggleWorkspace} onHome={openHome} onSearch={() => setSearchOpen(true)} onCreate={() => setNewOpen(true)} onCreateFolder={() => setNewFolderOpen(true)} sidebarOpen={window.matchMedia("(max-width: 900px)").matches ? mobileSidebar : desktopSidebar} />
       <div className="workspace">
         <Sidebar tree={tree} recent={recent} trash={trash} selectedId={trashedNote ? null : note?.id ?? null} selectedTrashId={trashedNote?.id ?? null} selectedFolderId={selectedFolderId} revealKey={revealTree} mode={sidebarMode} settingsSection={settingsSection} mobileOpen={mobileSidebar} desktopOpen={desktopSidebar} onMode={changeSidebarMode} onSettingsSection={setSettingsSection} onSelect={selectSummary} onSelectTrash={(item) => void selectTrashedSummary(item)} onSelectFolder={setSelectedFolderId} onSearch={() => setSearchOpen(true)} onRenameFolder={setFolderToRename} onDeleteFolder={(folder) => void deleteSelectedFolder(folder)} onPurgeTrash={(days) => void purgeTrash(days)} trashBusy={trashBusy} trashMessage={trashMessage} />
         {mobileSidebar ? <button className="sidebar-scrim" aria-label={uiText.app.sidebarClose} onClick={() => setMobileSidebar(false)} /> : null}
@@ -488,6 +569,7 @@ export default function App() {
               <div className="breadcrumb-group">
                 <div className="breadcrumb">{note.folder_path.length ? note.folder_path.map((folder) => <span key={folder.id} data-full-name={folder.name} tabIndex={0}>{folder.name}<b>/</b></span>) : <span>{uiText.common.unfiled}<b>/</b></span>}<strong data-full-name={note.filename} tabIndex={0}>{note.filename}</strong></div>
                 <button className={`icon-button copy-path-button ${pathCopied ? "copied" : ""}`} onClick={() => void copyCurrentPath()} aria-label={pathCopied ? uiText.app.toolbar.copiedPath : uiText.app.toolbar.copyPath} title={pathCopied ? uiText.app.toolbar.copied : notePath}>{pathCopied ? <Check size={16} /> : <Copy size={16} />}</button>
+                <button type="button" className="icon-button pin-note-button" onClick={togglePinned} aria-label={pinLabel} aria-pressed={notePinned} title={pinLabel}><Pin size={16} aria-hidden="true" /></button>
               </div>
               <div className={`save-state ${saveState}`}><i />{uiText.app.saveState[saveState]}</div>
               <button className={`icon-button reload-button ${reloadBusy ? "spinning" : ""}`} onClick={() => void reloadWorkspace()} disabled={documentBusy || reloadBusy || saveState === "dirty" || saveState === "saving"} aria-label={uiText.app.toolbar.reload} title={uiText.app.toolbar.reload}><RefreshCw size={17} /></button>
@@ -512,7 +594,7 @@ export default function App() {
               <span className="status-spacer" />
               <span>{uiText.common.markdown}</span><b /><span>{uiText.app.encoding}</span><b /><span>{uiText.app.cursor(cursor.line, cursor.column)}</span>
             </footer>
-          </> : <div className="empty-document"><PanelLeftClose size={28} /><h1>{uiText.app.emptyDocument.title}</h1><p>{uiText.app.emptyDocument.description}</p></div>}
+          </> : <HomeView tree={tree} recent={recent} preferences={homePreferences} busy={documentBusy} refreshing={reloadBusy} onOpenNote={(id) => void selectById(id)} onRefresh={() => void reloadWorkspace()} />}
         </main>
       </div>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onSelect={(id) => void selectById(id)} />

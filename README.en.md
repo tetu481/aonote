@@ -20,7 +20,8 @@ aonote is a lightweight web workspace where you and AI can work with the same Ma
 - Read-only previews of deleted notes, restoration, and permanent deletion after a specified number of days
 - Japanese/English display switching from Settings, saved in the browser
 - Review authorized AI connections, edit display names and permissions, and disconnect individual OAuth connections from Settings
-- Reloading restores the last open note and view mode in the same tab (one hour by default). Missing, expired, or deleted-note sessions fall back to the welcome note for the selected language in preview mode.
+- The first visit in a browser opens the welcome note for the selected language. A reload restores the last open note and view mode in the same tab (one hour by default). Returning visits without a restorable note open Home.
+- Select the aonote logo to open Home, with pinned, recently opened and recently updated notes. The pin beside the note's copy-path button saves the note in your browser, along with your browsing history.
 - Choose preview task-checkbox behavior in Settings: read-only (default), toggle only, or toggle with a strikethrough on ON (checked) text. Checkbox changes in preview and split views are autosaved; the strikethrough only affects display. The preference is saved in your browser.
 
 ## Local Development
