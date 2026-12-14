@@ -211,7 +211,7 @@ export const ja = {
     purge: "完全削除",
     emptyTrash: "ゴミ箱は空です",
     appearance: "表示設定",
-    appearanceDescription: "テーマ・言語",
+    appearanceDescription: "テーマ・言語・折り返し",
     behavior: "動作設定",
     behaviorDescription: "プレビューの操作",
     connections: "接続AI管理",
@@ -227,7 +227,7 @@ export const ja = {
     appearance: "外観",
     backToNote: "ノートに戻る",
     sectionDescriptions: {
-      preferences: "aonoteの表示テーマと言語を設定します。",
+      preferences: "aonoteのテーマ、言語、折り返しを設定します。",
       behavior: "プレビュー中のチェックボックス操作を設定します。",
       connections: "aonoteに接続したAIと権限を管理します。",
     },
@@ -244,6 +244,16 @@ export const ja = {
     languages: {
       ja: { label: "日本語", description: "日本語で表示します" },
       en: { label: "English", description: "英語で表示します" },
+    },
+    previewWrap: {
+      title: "折り返し",
+      description: "ノートのプレビューに適用されます。",
+      width: "最大幅（px）",
+      modes: {
+        fixed: "指定pxで折り返し",
+        edge: "右端で折り返し",
+        none: "折り返さない",
+      },
     },
     previewCheckboxTitle: "プレビューのチェックボックス",
     previewCheckboxDescription: "Markdownのタスクリストに適用します。変更はノートに自動保存されます。",

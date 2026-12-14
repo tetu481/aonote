@@ -1,11 +1,13 @@
 import { ListTree, RotateCcw } from "lucide-react";
 import { useUiText } from "../LocaleContext";
+import type { PreviewWrap } from "../previewWrap";
 import type { TrashedNote } from "../types";
 import { Outline } from "./Outline";
 import { PreviewPane } from "./PreviewPane";
 
 type Props = {
   note: TrashedNote;
+  previewWrap: PreviewWrap;
   compactOutline: boolean;
   outlineDrawerOpen: boolean;
   outlineVisible: boolean;
@@ -16,7 +18,7 @@ type Props = {
   onRestore: () => void;
 };
 
-export function TrashDocument({ note, compactOutline, outlineDrawerOpen, outlineVisible, restoreBusy, restoreError, onToggleOutline, onCloseOutline, onRestore }: Props) {
+export function TrashDocument({ note, previewWrap, compactOutline, outlineDrawerOpen, outlineVisible, restoreBusy, restoreError, onToggleOutline, onCloseOutline, onRestore }: Props) {
   const uiText = useUiText();
   const outlineExpanded = compactOutline ? outlineDrawerOpen : outlineVisible;
 
@@ -29,7 +31,7 @@ export function TrashDocument({ note, compactOutline, outlineDrawerOpen, outline
     </header>
     {restoreError ? <div className="trash-error" role="alert">{restoreError}</div> : null}
     <div className={`document-workarea view-preview ${outlineVisible ? "" : "outline-hidden"}`} id="preview">
-      <PreviewPane content={note.content} links={[]} onWikilink={() => undefined} />
+      <PreviewPane content={note.content} links={[]} onWikilink={() => undefined} wrap={previewWrap} />
       {outlineDrawerOpen ? <button className="outline-scrim" aria-label={uiText.app.toolbar.closeOutlineOutside} onClick={onCloseOutline} /> : null}
       <Outline note={note} drawerOpen={outlineDrawerOpen} desktopVisible={outlineVisible} onClose={onCloseOutline} onBacklink={() => undefined} />
     </div>

@@ -213,7 +213,7 @@ export const en = {
     purge: "Delete permanently",
     emptyTrash: "Trash is empty",
     appearance: "Display settings",
-    appearanceDescription: "Theme and language",
+    appearanceDescription: "Theme, language and wrapping",
     behavior: "Behavior settings",
     behaviorDescription: "Preview interactions",
     connections: "Manage AI connections",
@@ -229,7 +229,7 @@ export const en = {
     appearance: "Appearance",
     backToNote: "Back to note",
     sectionDescriptions: {
-      preferences: "Choose the theme and language used in aonote.",
+      preferences: "Choose the theme, language and line wrapping used in aonote.",
       behavior: "Choose how checkboxes work in Markdown previews.",
       connections: "Manage AI apps and permissions connected to aonote.",
     },
@@ -246,6 +246,16 @@ export const en = {
     languages: {
       ja: { label: "日本語", description: "Display aonote in Japanese" },
       en: { label: "English", description: "Display aonote in English" },
+    },
+    previewWrap: {
+      title: "Line wrapping",
+      description: "Applies to note previews.",
+      width: "Maximum width (px)",
+      modes: {
+        fixed: "Wrap at a fixed width",
+        edge: "Wrap at the right edge",
+        none: "Do not wrap",
+      },
     },
     previewCheckboxTitle: "Preview checkboxes",
     previewCheckboxDescription: "Applies to Markdown task lists. Changes are saved to the note automatically.",

@@ -1,8 +1,10 @@
 import { ArrowLeft, Check, MoonStar, Settings2, Sun } from "lucide-react";
+import { useState } from "react";
 import { ConnectionsView } from "./ConnectionsView";
 import { useLocale } from "../LocaleContext";
 import { SUPPORTED_LOCALES } from "../locales";
 import { PREVIEW_CHECKBOX_MODES, type PreviewCheckboxMode } from "../previewCheckboxes";
+import { isPreviewWrapWidth, PREVIEW_WRAP_MODES, type PreviewWrap } from "../previewWrap";
 import type { Theme } from "../theme";
 import type { SettingsSection } from "../types";
 
@@ -10,13 +12,17 @@ type Props = {
   section: SettingsSection;
   theme: Theme;
   onTheme: (theme: Theme) => void;
+  previewWrap: PreviewWrap;
+  onPreviewWrap: (wrap: PreviewWrap) => void;
   previewCheckboxMode: PreviewCheckboxMode;
   onPreviewCheckboxMode: (mode: PreviewCheckboxMode) => void;
   onClose: () => void;
 };
 
-export function SettingsView({ section, theme, onTheme, previewCheckboxMode, onPreviewCheckboxMode, onClose }: Props) {
+export function SettingsView({ section, theme, onTheme, previewWrap, onPreviewWrap, previewCheckboxMode, onPreviewCheckboxMode, onClose }: Props) {
   const { locale, setLocale, text: uiText } = useLocale();
+  const [widthDraft, setWidthDraft] = useState<string | null>(null);
+  const wrapText = uiText.settings.previewWrap;
   const sectionLabels = {
     preferences: uiText.sidebar.appearance,
     behavior: uiText.sidebar.behavior,
@@ -72,17 +78,42 @@ export function SettingsView({ section, theme, onTheme, previewCheckboxMode, onP
             })}
           </div>
         </section>
+        <section className="settings-section" aria-labelledby="preview-wrap-heading">
+          <div className="settings-section-heading">
+            <div><h2 id="preview-wrap-heading">{wrapText.title}</h2><p>{wrapText.description}</p></div>
+          </div>
+          <div className="settings-radio-options" role="radiogroup" aria-labelledby="preview-wrap-heading">
+            {PREVIEW_WRAP_MODES.map((mode) => (
+              <label key={mode} className={`settings-radio-option ${previewWrap.mode === mode ? "selected" : ""}`}>
+                <input type="radio" name="preview-wrap-mode" value={mode} checked={previewWrap.mode === mode}
+                  onChange={() => onPreviewWrap({ ...previewWrap, mode })} />
+                <span className="theme-option-copy"><strong>{wrapText.modes[mode]}</strong></span>
+              </label>
+            ))}
+          </div>
+          {previewWrap.mode === "fixed" ? <label className="preview-wrap-width">
+            {wrapText.width}
+            <input type="number" min={1} step={1} inputMode="numeric" value={widthDraft ?? previewWrap.width}
+              onChange={(event) => {
+                const { value, valueAsNumber } = event.currentTarget;
+                setWidthDraft(value);
+                if (isPreviewWrapWidth(valueAsNumber)) onPreviewWrap({ ...previewWrap, width: valueAsNumber });
+              }}
+              onBlur={() => setWidthDraft(null)}
+            />
+          </label> : null}
+        </section>
         </> : null}
         {section === "behavior" ?
         <section className="settings-section" aria-labelledby="preview-checkbox-heading">
           <div className="settings-section-heading">
             <div><h2 id="preview-checkbox-heading">{uiText.settings.previewCheckboxTitle}</h2><p>{uiText.settings.previewCheckboxDescription}</p></div>
           </div>
-          <div className="preview-checkbox-options" role="radiogroup" aria-labelledby="preview-checkbox-heading">
+          <div className="settings-radio-options preview-checkbox-options" role="radiogroup" aria-labelledby="preview-checkbox-heading">
             {PREVIEW_CHECKBOX_MODES.map((id) => {
               const option = uiText.settings.previewCheckboxModes[id];
               const selected = previewCheckboxMode === id;
-              return <label key={id} className={`preview-checkbox-option ${selected ? "selected" : ""}`}>
+              return <label key={id} className={`settings-radio-option preview-checkbox-option ${selected ? "selected" : ""}`}>
                 <input type="radio" name="preview-checkbox-mode" value={id} checked={selected} onChange={() => onPreviewCheckboxMode(id)} />
                 <span className="theme-option-copy"><strong>{option.label}</strong><small>{option.description}</small></span>
               </label>;

@@ -1,4 +1,4 @@
-import { Children, isValidElement, useCallback, useDeferredValue, useMemo, type ChangeEvent, type ComponentPropsWithoutRef, type MouseEvent, type ReactNode } from "react";
+import { Children, isValidElement, useCallback, useDeferredValue, useMemo, type ChangeEvent, type ComponentPropsWithoutRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CircleAlert, Info, Lightbulb, ShieldAlert, TriangleAlert } from "lucide-react";
@@ -7,6 +7,7 @@ import { remarkAlerts } from "../remarkAlerts";
 import { remarkHeadingIds } from "../remarkHeadingIds";
 import { prepareMarkdown } from "../markdown";
 import type { PreviewCheckboxMode } from "../previewCheckboxes";
+import type { PreviewWrap } from "../previewWrap";
 import { rehypeTaskCheckboxes } from "../rehypeTaskCheckboxes";
 import type { Note } from "../types";
 import { MermaidDiagram } from "./MermaidDiagram";
@@ -61,12 +62,13 @@ type Props = {
   content: string;
   links: Note["links"];
   onWikilink: (id: string) => void;
+  wrap: PreviewWrap;
   checkboxMode?: PreviewCheckboxMode;
   readOnly?: boolean;
   onToggleTask?: (source: string, offset: number, checked: boolean) => void;
 };
 
-export function PreviewPane({ content, links, onWikilink, checkboxMode = "readonly", readOnly = false, onToggleTask }: Props) {
+export function PreviewPane({ content, links, onWikilink, wrap, checkboxMode = "readonly", readOnly = false, onToggleTask }: Props) {
   const uiText = useUiText();
   const deferredContent = useDeferredValue(checkboxMode === "readonly" ? content : null);
   // Controlled checkboxes must use the current source in the change event's
@@ -96,7 +98,15 @@ export function PreviewPane({ content, links, onWikilink, checkboxMode = "readon
     onToggleTask?.(previewContent, Number(input.dataset.taskOffset), input.checked);
   };
   return (
-    <article className={`preview-pane markdown-body${checkboxMode === "toggle-strikethrough" ? " tasks-strike-checked" : ""}`} aria-label={uiText.preview.regionLabel} onClick={followWikilink} onChange={toggleTask}>
+    <article
+      className={`preview-pane markdown-body${checkboxMode === "toggle-strikethrough" ? " tasks-strike-checked" : ""}`}
+      data-wrap={wrap.mode}
+      style={{ "--preview-wrap-width": `${wrap.width}px` } as CSSProperties}
+      tabIndex={wrap.mode === "none" ? 0 : undefined}
+      aria-label={uiText.preview.regionLabel}
+      onClick={followWikilink}
+      onChange={toggleTask}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkAlerts, remarkHeadingIds]}
         rehypePlugins={[[rehypeTaskCheckboxes, { source: previewContent, sourceOffset: markdown.sourceOffset, editable, checkboxLabel: uiText.preview.taskCheckbox }]]}

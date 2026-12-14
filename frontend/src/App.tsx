@@ -23,6 +23,7 @@ import { flattenNotes, folderContainsFolder } from "./folderUtils";
 import { EMPTY_HOME_PREFERENCES, HOME_PREFERENCES_KEY, persistHomePreferences, readHomePreferences, recordOpenedNote, type HomePreferences } from "./homePreferences";
 import { applyTheme, persistTheme, readStoredTheme, type Theme } from "./theme";
 import { persistPreviewCheckboxMode, readStoredPreviewCheckboxMode, toggleTaskCheckbox, type PreviewCheckboxMode } from "./previewCheckboxes";
+import { persistPreviewWrap, readStoredPreviewWrap } from "./previewWrap";
 import type { AppStatus, FolderNode, Note, NoteSummary, SettingsSection, TrashedNote, TrashedNoteSummary } from "./types";
 import { WELCOME_DEFAULTS } from "./workspaceDefaults";
 import { clearWorkspaceSession, isWorkspaceSessionCurrent, persistWorkspaceSession, readWorkspaceSession, type ViewMode } from "./workspaceSession";
@@ -65,6 +66,7 @@ export default function App() {
   const [view, setView] = useState<ViewMode>("preview");
   const [theme, setTheme] = useState<Theme>(readStoredTheme);
   const [previewCheckboxMode, setPreviewCheckboxMode] = useState<PreviewCheckboxMode>(readStoredPreviewCheckboxMode);
+  const [previewWrap, setPreviewWrap] = useState(readStoredPreviewWrap);
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>("files");
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("preferences");
   const [mobileSidebar, setMobileSidebar] = useState(false);
@@ -296,6 +298,7 @@ export default function App() {
     persistTheme(theme);
   }, [theme]);
   useEffect(() => { persistPreviewCheckboxMode(previewCheckboxMode); }, [previewCheckboxMode]);
+  useEffect(() => { persistPreviewWrap(previewWrap); }, [previewWrap]);
   useEffect(() => {
     if (loading || authRequired || startupError) return;
     try { window.localStorage.setItem(OUTLINE_STORAGE_KEY, String(outlineVisible)); }
@@ -539,7 +542,7 @@ export default function App() {
         <main className="document-shell">
           {navigationRefreshFailed || trashRefreshFailed || documentRefreshFailed ? <div className="document-error navigation-warning" role="status"><span>{uiText.app.refreshWarning}</span><button onClick={() => void reloadWorkspace()} disabled={documentBusy || reloadBusy}>{uiText.app.retryRefresh}</button></div> : null}
           {documentError ? <div className="document-error" role="alert"><span>{documentError}</span>{saveState === "error" || saveState === "conflict" ? <button onClick={() => void withSavedNote(async () => {}).catch(() => {})} disabled={documentBusy}>{uiText.app.retrySave}</button> : null}</div> : null}
-          {sidebarMode === "settings" ? <SettingsView section={settingsSection} theme={theme} onTheme={setTheme} previewCheckboxMode={previewCheckboxMode} onPreviewCheckboxMode={setPreviewCheckboxMode} onClose={() => updateSidebarMode("files")} /> : trashedNote ? <TrashDocument note={trashedNote} compactOutline={compactOutline} outlineDrawerOpen={outlineOpen} outlineVisible={outlineVisible} restoreBusy={restoreBusy} restoreError={restoreError} onToggleOutline={toggleOutline} onCloseOutline={() => setOutlineOpen(false)} onRestore={() => void restoreCurrent()} /> : sidebarMode === "trash" ? <div className="empty-document"><Trash2 size={28} /><h1>{uiText.app.trashEmpty.title}</h1><p>{uiText.app.trashEmpty.description}</p></div> : note ? <>
+          {sidebarMode === "settings" ? <SettingsView section={settingsSection} theme={theme} onTheme={setTheme} previewWrap={previewWrap} onPreviewWrap={setPreviewWrap} previewCheckboxMode={previewCheckboxMode} onPreviewCheckboxMode={setPreviewCheckboxMode} onClose={() => updateSidebarMode("files")} /> : trashedNote ? <TrashDocument note={trashedNote} previewWrap={previewWrap} compactOutline={compactOutline} outlineDrawerOpen={outlineOpen} outlineVisible={outlineVisible} restoreBusy={restoreBusy} restoreError={restoreError} onToggleOutline={toggleOutline} onCloseOutline={() => setOutlineOpen(false)} onRestore={() => void restoreCurrent()} /> : sidebarMode === "trash" ? <div className="empty-document"><Trash2 size={28} /><h1>{uiText.app.trashEmpty.title}</h1><p>{uiText.app.trashEmpty.description}</p></div> : note ? <>
             <header className="document-bar">
               <div className="breadcrumb-group">
                 <div className="breadcrumb">{note.folder_path.length ? note.folder_path.map((folder) => <span key={folder.id} data-full-name={folder.name} tabIndex={0}>{folder.name}<b>/</b></span>) : <span>{uiText.common.unfiled}<b>/</b></span>}<strong data-full-name={note.filename} tabIndex={0}>{note.filename}</strong></div>
@@ -560,7 +563,7 @@ export default function App() {
             <div className="mobile-tabs"><button className={view !== "preview" ? "active" : ""} onClick={() => setView("edit")}>{uiText.app.toolbar.edit}</button><button className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}>{uiText.app.toolbar.preview}</button></div>
             <div className={`document-workarea view-${view} ${outlineVisible ? "" : "outline-hidden"}`} id="preview">
               {view !== "preview" ? <EditorPane content={content} onChange={changeContent} readOnly={documentBusy} /> : null}
-              {view !== "edit" ? <PreviewPane key={note.id} content={content} links={note.links} onWikilink={selectById} checkboxMode={previewCheckboxMode} readOnly={documentBusy} onToggleTask={togglePreviewTask} /> : null}
+              {view !== "edit" ? <PreviewPane key={note.id} content={content} links={note.links} onWikilink={selectById} wrap={previewWrap} checkboxMode={previewCheckboxMode} readOnly={documentBusy} onToggleTask={togglePreviewTask} /> : null}
               {outlineOpen ? <button className="outline-scrim" aria-label={uiText.app.toolbar.closeOutlineOutside} onClick={() => setOutlineOpen(false)} /> : null}
               <Outline note={{ ...note, content }} drawerOpen={outlineOpen} desktopVisible={outlineVisible} onClose={() => setOutlineOpen(false)} onBacklink={(id) => void selectById(id)} />
             </div>
