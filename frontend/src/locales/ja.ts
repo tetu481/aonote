@@ -55,6 +55,7 @@ export const ja = {
     toolbar: {
       copiedPath: "パスをコピーしました",
       copyPath: "パスをコピー",
+      copyFailed: "パスをコピーできませんでした",
       pinNote: "ノートをピン留め",
       unpinNote: "ピン留めを解除",
       copied: "コピーしました",
@@ -186,6 +187,8 @@ export const ja = {
     previewStatus: "ゴミ箱のプレビュー",
   },
   sidebar: {
+    copyFolderPath: (name: string) => `「${name}」のパスをコピー`,
+    copiedFolderPath: (name: string) => `「${name}」のパスをコピーしました`,
     renameFolder: (name: string) => `「${name}」の名前を変更`,
     rename: "名前を変更",
     deleteFolder: (name: string) => `「${name}」を削除`,

@@ -4,11 +4,13 @@ import { folderContainsNote, flattenNotes } from "../folderUtils";
 import { useLocale, useUiText } from "../LocaleContext";
 import type { FolderNode, NoteSummary, SettingsSection, TrashedNoteSummary } from "../types";
 import { WELCOME_DEFAULTS } from "../workspaceDefaults";
+import { CopyPathButton } from "./CopyPathButton";
 
 export type SidebarMode = "files" | "recent" | "trash" | "settings";
 
 type FolderProps = {
   folder: FolderNode;
+  path: string;
   selectedId: string | null;
   selectedFolderId: string | null;
   onSelect: (note: NoteSummary) => void;
@@ -18,7 +20,7 @@ type FolderProps = {
   revealKey: number;
 };
 
-const FolderTree = memo(function FolderTree({ folder, selectedId, selectedFolderId, onSelect, onSelectFolder, onRename, onDelete, revealKey }: FolderProps) {
+const FolderTree = memo(function FolderTree({ folder, path, selectedId, selectedFolderId, onSelect, onSelectFolder, onRename, onDelete, revealKey }: FolderProps) {
   const { locale, text: uiText } = useLocale();
   const [open, setOpen] = useState(folder.name === WELCOME_DEFAULTS[locale].folderName);
   const containsSelection = folderContainsNote(folder, selectedId);
@@ -34,13 +36,14 @@ const FolderTree = memo(function FolderTree({ folder, selectedId, selectedFolder
           <span data-full-name={folder.name}>{folder.name}</span>
         </button>
         {folder.id !== "unfiled" ? <div className="folder-actions">
+          <CopyPathButton key={path} path={path} folderName={folder.name} />
           <button onClick={() => onRename(folder)} aria-label={uiText.sidebar.renameFolder(folder.name)} title={uiText.sidebar.rename}><Pencil size={13} /></button>
           <button className="folder-delete" onClick={() => onDelete(folder)} aria-label={uiText.sidebar.deleteFolder(folder.name)} title={uiText.sidebar.delete}><Trash2 size={13} /></button>
         </div> : null}
       </div>
       {open ? (
         <div className="tree-children">
-          {folder.folders.map((child) => <FolderTree key={child.id} folder={child} selectedId={selectedId} selectedFolderId={selectedFolderId} revealKey={revealKey} onSelect={onSelect} onSelectFolder={onSelectFolder} onRename={onRename} onDelete={onDelete} />)}
+          {folder.folders.map((child) => <FolderTree key={child.id} folder={child} path={`${path}/${child.name}`} selectedId={selectedId} selectedFolderId={selectedFolderId} revealKey={revealKey} onSelect={onSelect} onSelectFolder={onSelectFolder} onRename={onRename} onDelete={onDelete} />)}
           {folder.notes.map((note) => (
             <button
               key={note.id}
@@ -111,7 +114,7 @@ export function Sidebar({ tree, recent, trash, selectedId, selectedTrashId, sele
         </div> : null}
         <div className="tree-scroll">
           {mode === "files" ? tree.map((folder) => (
-            <FolderTree key={folder.id} folder={folder} selectedId={selectedId} selectedFolderId={selectedFolderId} revealKey={revealKey} onSelect={onSelect} onSelectFolder={onSelectFolder} onRename={onRenameFolder} onDelete={onDeleteFolder} />
+            <FolderTree key={folder.id} folder={folder} path={folder.name} selectedId={selectedId} selectedFolderId={selectedFolderId} revealKey={revealKey} onSelect={onSelect} onSelectFolder={onSelectFolder} onRename={onRenameFolder} onDelete={onDeleteFolder} />
           )) : mode === "recent" ? recent.map((note) => (
             <button key={note.id} className={`recent-row ${selectedId === note.id ? "selected" : ""}`} onClick={() => onSelect(note)}>
               <FileText size={16} /><span><strong data-full-name={note.title}>{note.title}</strong><small data-full-name={note.filename}>{note.filename}</small></span>

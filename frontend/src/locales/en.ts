@@ -57,6 +57,7 @@ export const en = {
     toolbar: {
       copiedPath: "Path copied",
       copyPath: "Copy path",
+      copyFailed: "Could not copy path",
       pinNote: "Pin note",
       unpinNote: "Unpin note",
       copied: "Copied",
@@ -188,6 +189,8 @@ export const en = {
     previewStatus: "Trash preview",
   },
   sidebar: {
+    copyFolderPath: (name: string) => `Copy path for “${name}”`,
+    copiedFolderPath: (name: string) => `Copied path for “${name}”`,
     renameFolder: (name: string) => `Rename “${name}”`,
     rename: "Rename",
     deleteFolder: (name: string) => `Delete “${name}”`,

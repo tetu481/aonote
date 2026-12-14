@@ -25,13 +25,14 @@ async function expectContained(page: Page) {
 }
 
 for (const profile of [
-  { theme: "light", hasTouch: true, widths: [320, 390, 520, 521, 768, 900, 901, 1024, 1440] },
+  { theme: "light", hasTouch: true, widths: [320, 390, 520, 521, 768, 900, 901, 1024, 1280, 1440] },
   { theme: "dark", hasTouch: false, widths: [390, 768, 1440] },
 ] as const) {
   test.describe(`長い名前のツリー (${profile.theme})`, () => {
     test.use({ hasTouch: profile.hasTouch });
 
-    test("画面幅によらず名前を省略し、開閉・階層展開・ノート選択・フォルダ操作ができる", async ({ page, request }) => {
+    test("画面幅によらず名前を省略し、開閉・階層展開・ノート選択・フォルダ操作ができる", async ({ page, context, request }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://127.0.0.1:8765" });
       const issues: string[] = [];
       page.on("pageerror", (error) => issues.push(error.message));
       page.on("console", (message) => {
@@ -70,6 +71,8 @@ for (const profile of [
         await page.setViewportSize({ width, height: width > 900 ? 960 : 844 });
         const mobile = width <= 900;
         if (mobile) await page.getByRole("button", { name: "ワークスペースを表示", exact: true }).click();
+        const sidebarWidth = await page.locator(".sidebar-shell").evaluate((shell) => shell.getBoundingClientRect().width);
+        expect(sidebarWidth).toBeCloseTo(Math.min(380, width * 0.92), 0);
         for (const name of names) {
           const folder = page.getByRole("button", { name, exact: true });
           if (await folder.getAttribute("aria-expanded") !== "true") await folder.click();
@@ -81,12 +84,34 @@ for (const profile of [
           expect(label).toEqual({ truncated: true, ellipsis: "ellipsis" });
         }
         await expectContained(page);
+        if (width === 390 || width === 1440) {
+          const depth = width === 390 ? 2 : 0;
+          const name = names[depth];
+          const toggle = page.getByRole("button", { name, exact: true });
+          const copy = page.getByRole("button", { name: `「${name}」のパスをコピー`, exact: true });
+          if (!profile.hasTouch) await copy.locator("../..").hover();
+          if (mobile && profile.hasTouch) await copy.tap();
+          else await copy.click();
+          await expect(page.getByRole("button", { name: `「${name}」のパスをコピーしました`, exact: true })).toBeVisible();
+          await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(names.slice(0, depth + 1).join("/"));
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          await screenshot(page, `${profile.theme}-${width}-folder-copy`);
+        }
         const noteButton = page.getByRole("button", { name: filename, exact: true });
         await noteButton.scrollIntoViewIfNeeded();
         if (width === 390 || width === 1440) await screenshot(page, `${profile.theme}-${width}-open`);
         await noteButton.click();
         await expect(page.locator(".breadcrumb strong")).toHaveText(filename);
         await expect(page.getByLabel("Markdownプレビュー")).toContainText("長い名前でもノートを開けます。");
+        if (width === 1024 || width === 1280) {
+          await page.locator('.view-switch button[title="分割"]').click();
+          const clippedBy = await page.locator(".document-workarea").evaluate((area) => {
+            const preview = area.querySelector(".preview-pane")!.getBoundingClientRect();
+            return preview.right - area.getBoundingClientRect().right;
+          });
+          expect(clippedBy).toBeLessThanOrEqual(1);
+          await page.locator('.view-switch button[title="プレビュー"]').click();
+        }
         if (mobile) {
           await expect(page.locator(".sidebar-shell")).not.toHaveClass(/mobile-open/);
           await expect.poll(() => page.locator(".sidebar-shell").evaluate((shell) => shell.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
@@ -111,6 +136,10 @@ for (const profile of [
       await expect(page.locator(".new-note-dialog")).toBeHidden();
       await expect(page.getByRole("button", { name: renamed, exact: true })).toBeVisible();
       await expectContained(page);
+      const renamedCopy = page.getByRole("button", { name: `「${renamed}」のパスをコピー`, exact: true });
+      if (!profile.hasTouch) await renamedCopy.locator("../..").hover();
+      await renamedCopy.click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe([names[0], names[1], renamed].join("/"));
       page.once("dialog", (dialog) => void dialog.accept());
       const deleteButton = page.getByRole("button", { name: `「${renamed}」を削除`, exact: true });
       if (!profile.hasTouch) await deleteButton.locator("../..").hover();

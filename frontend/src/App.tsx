@@ -1,6 +1,7 @@
-import { Check, Columns2, Copy, Eye, FilePenLine, ListTree, PencilLine, Pin, RefreshCw, Trash2 } from "lucide-react";
+import { Columns2, Eye, FilePenLine, ListTree, PencilLine, Pin, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api } from "./api";
+import { CopyPathButton } from "./components/CopyPathButton";
 import { EditorPane } from "./components/EditorPane";
 import { HomeView } from "./components/HomeView";
 import { LoginView } from "./components/LoginView";
@@ -74,7 +75,6 @@ export default function App() {
   const [folderToRename, setFolderToRename] = useState<FolderNode | null>(null);
   const [organizeOpen, setOrganizeOpen] = useState(false);
   const [reloadBusy, setReloadBusy] = useState(false);
-  const [pathCopied, setPathCopied] = useState(false);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [outlineVisible, setOutlineVisible] = useState(initialOutlineVisible);
   const [compactOutline, setCompactOutline] = useState(() => window.matchMedia("(max-width: 1180px)").matches);
@@ -94,7 +94,6 @@ export default function App() {
   const documentQueueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingDocumentActions = useRef(0);
   const saveErrorTextRef = useRef(uiText.app.errors);
-  const copyResetTimer = useRef<number | null>(null);
   const sidebarModeRef = useRef<SidebarMode>("files");
   const homePreferencesRef = useRef(homePreferences);
   const navigationRevisionRef = useRef(0);
@@ -322,12 +321,6 @@ export default function App() {
     return { line: lines.length, column: (lines[lines.length - 1]?.length ?? 0) + 1 };
   }, [content]);
   const notePath = useMemo(() => note ? [...note.folder_path.map((folder) => folder.name), note.filename].join("/") : "", [note]);
-  useEffect(() => {
-    setPathCopied(false);
-    return () => {
-      if (copyResetTimer.current !== null) window.clearTimeout(copyResetTimer.current);
-    };
-  }, [notePath]);
 
   if (authRequired) return <LoginView onLogin={loadApp} />;
   if (loading) return <div className="loading-screen"><span className="loading-mark" />{uiText.app.loading}</div>;
@@ -524,24 +517,6 @@ export default function App() {
     if (compactOutline) setOutlineOpen((value) => !value);
     else setOutlineVisible((value) => !value);
   };
-  const copyCurrentPath = async () => {
-    if (!notePath) return;
-    try {
-      await navigator.clipboard.writeText(notePath);
-    } catch {
-      const input = document.createElement("textarea");
-      input.value = notePath;
-      input.style.position = "fixed";
-      input.style.opacity = "0";
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand("copy");
-      input.remove();
-    }
-    setPathCopied(true);
-    if (copyResetTimer.current !== null) window.clearTimeout(copyResetTimer.current);
-    copyResetTimer.current = window.setTimeout(() => setPathCopied(false), 1800);
-  };
   const outlineExpanded = compactOutline ? outlineOpen : outlineVisible;
   const notePinned = note !== null && homePreferences.pinned.includes(note.id);
   const pinLabel = notePinned ? uiText.app.toolbar.unpinNote : uiText.app.toolbar.pinNote;
@@ -568,7 +543,7 @@ export default function App() {
             <header className="document-bar">
               <div className="breadcrumb-group">
                 <div className="breadcrumb">{note.folder_path.length ? note.folder_path.map((folder) => <span key={folder.id} data-full-name={folder.name} tabIndex={0}>{folder.name}<b>/</b></span>) : <span>{uiText.common.unfiled}<b>/</b></span>}<strong data-full-name={note.filename} tabIndex={0}>{note.filename}</strong></div>
-                <button className={`icon-button copy-path-button ${pathCopied ? "copied" : ""}`} onClick={() => void copyCurrentPath()} aria-label={pathCopied ? uiText.app.toolbar.copiedPath : uiText.app.toolbar.copyPath} title={pathCopied ? uiText.app.toolbar.copied : notePath}>{pathCopied ? <Check size={16} /> : <Copy size={16} />}</button>
+                <CopyPathButton key={notePath} path={notePath} />
                 <button type="button" className="icon-button pin-note-button" onClick={togglePinned} aria-label={pinLabel} aria-pressed={notePinned} title={pinLabel}><Pin size={16} aria-hidden="true" /></button>
               </div>
               <div className={`save-state ${saveState}`}><i />{uiText.app.saveState[saveState]}</div>
