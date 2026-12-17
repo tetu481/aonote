@@ -2,7 +2,7 @@
 
 aonoteは、以下を含む第三者のオープンソースソフトウェアとWebフォントを利用しています。各コンポーネントには、aonote本体とは別に、それぞれの著作権表示とライセンス条件が適用されます。
 
-この一覧は、`package-lock.json`、`pyproject.toml`、インストール済みパッケージに同梱されたライセンス情報を基に作成しました。初回確認は2026年8月10日、Mermaidと関連する推移的依存関係の更新確認は2026年10月21日です。
+この一覧は、`package-lock.json`、`pyproject.toml`、インストール済みパッケージに同梱されたライセンス情報を基に作成しました。初回確認は2026年8月10日です。ViteとDOMPurifyのバージョンを2026年12月17日に更新しました。
 
 ## 実行時の直接依存関係
 
@@ -30,7 +30,7 @@ aonoteは、以下を含む第三者のオープンソースソフトウェア�
 
 | コンポーネント | 確認バージョン | ライセンス | 提供元 |
 |---|---:|---|---|
-| Vite | 8.2.1 | MIT | <https://github.com/vitejs/vite> |
+| Vite | 8.2.6 | MIT | <https://github.com/vitejs/vite> |
 | Vite React Plugin | 6.0.5 | MIT | <https://github.com/vitejs/vite-plugin-react> |
 | TypeScript | 5.9.3 | Apache-2.0 | <https://github.com/microsoft/TypeScript> |
 | Playwright Test | 1.62.1 | Apache-2.0 | <https://github.com/microsoft/playwright> |
@@ -43,11 +43,11 @@ aonoteは、以下を含む第三者のオープンソースソフトウェア�
 
 代表的な推移的依存関係には、D3（主にISC）、DOMPurify（Apache-2.0またはMPL-2.0）、KaTeX（MIT）、Cytoscape.js（MIT）、Chevrotain Types（Apache-2.0）があります。完全なパッケージ名と固定バージョンは`package-lock.json`を参照してください。Python側の推移的依存関係は、各パッケージの`.dist-info/licenses`または同梱ライセンスファイルを参照してください。
 
-2026年10月21日に更新・追加した主な推移的依存関係は以下のとおりです。
+主な推移的依存関係の確認バージョンは以下のとおりです。
 
 | コンポーネント | 確認バージョン | 用途 | ライセンス |
 |---|---:|---|---|
-| DOMPurify | 3.4.17 | MermaidのSVG・HTMLの無害化 | Apache-2.0またはMPL-2.0（Apache-2.0を選択） |
+| DOMPurify | 3.5.1 | MermaidのSVG・HTMLの無害化 | Apache-2.0またはMPL-2.0（Apache-2.0を選択） |
 | KaTeX | 0.18.10 | Mermaid内の数式表示 | MIT |
 | source-map-js | 1.2.2 | Vite／PostCSSのビルド処理 | BSD-3-Clause |
 | ELKjs | 0.9.3 | MermaidのELKレイアウト | EPL-2.0 |

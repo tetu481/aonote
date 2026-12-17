@@ -1,6 +1,7 @@
 .git
 .venv
 node_modules
+backend/aonote/static
 data
 .env
 .env.*
